@@ -1296,14 +1296,10 @@
       document.getElementById('stopbang_total_footer').textContent = total;
 
       let clasif = 'Bajo riesgo (SÍ 0 – 2)';
-      if (total >= 3 && total <= 4) clasif = 'Riesgo intermedio (SÍ 3 – 4)';
-      else if (total >= 5) clasif = 'Alto riesgo (SÍ 5 – 8)';
+    let recargarDespuesDeCerrar = false;
 
-      document.getElementById('stopbang_interpretacion').textContent = `Clasificación: ${clasif}`;
-      return { total, clasif };
-    }
-
-    function mostrarAviso(titulo, mensaje) {
+    function mostrarAviso(titulo, mensaje, recargarAlCerrar = false) {
+      recargarDespuesDeCerrar = recargarAlCerrar;
       document.getElementById('modal-title').textContent = titulo;
       document.getElementById('modal-message').innerHTML = mensaje;
       const modal = document.getElementById('custom-modal');
@@ -1315,6 +1311,10 @@
       const modal = document.getElementById('custom-modal');
       modal.classList.add('hidden');
       modal.classList.remove('flex');
+      if (recargarDespuesDeCerrar) {
+        recargarDespuesDeCerrar = false;
+        window.location.reload();
+      }
     }
 
     // =========================================================================
@@ -1958,10 +1958,15 @@
         });
 
         if (response.ok) {
+          // 3. Limpiar borrador guardado en localStorage para que al recargar quede en blanco
+          localStorage.removeItem(STORAGE_KEY_FORM);
+
           mostrarAviso(
             '¡Exportado y enviado con éxito!',
             `1. Se descargó el archivo <strong>${nombreArchivo}</strong> en este equipo.<br><br>` +
-            `2. El mismo documento PDF se envió adjunto al correo <strong>${CORREO_DESTINO_ESPECIFICO}</strong>.`
+            `2. El mismo documento PDF se envió adjunto al correo <strong>${CORREO_DESTINO_ESPECIFICO}</strong>.<br><br>` +
+            `<span class="text-xs text-slate-500">Al presionar <strong>Entendido</strong>, la página se actualizará y quedará limpia para registrar un nuevo paciente.</span>`,
+            true
           );
         } else {
           throw new Error(`El servidor respondió con estado ${response.status}.`);
