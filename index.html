@@ -1296,6 +1296,13 @@
       document.getElementById('stopbang_total_footer').textContent = total;
 
       let clasif = 'Bajo riesgo (SÍ 0 – 2)';
+      if (total >= 3 && total <= 4) clasif = 'Riesgo intermedio (SÍ 3 – 4)';
+      else if (total >= 5) clasif = 'Alto riesgo (SÍ 5 – 8)';
+
+      document.getElementById('stopbang_interpretacion').textContent = `Clasificación: ${clasif}`;
+      return { total, clasif };
+    }
+
     let recargarDespuesDeCerrar = false;
 
     function mostrarAviso(titulo, mensaje, recargarAlCerrar = false) {
