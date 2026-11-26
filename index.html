@@ -1933,8 +1933,9 @@
         // 1. Guardar / descargar automáticamente el PDF en el equipo
         doc.save(nombreArchivo);
 
-        // 2. Enviar ese mismo documento PDF adjunto directamente al correo específico
+        // 2. Construir un objeto File real para que FormSubmit adjunte el PDF
         const pdfBlob = doc.output('blob');
+        const pdfFile = new File([pdfBlob], nombreArchivo, { type: 'application/pdf' });
         const resStopBang = calcularStopBang();
         const totalEpworth = calcularEpworth();
 
@@ -1948,26 +1949,22 @@
         formData.append("Fecha_Examen", getVal('pac_fecha_examen') || 'Hoy');
         formData.append("Puntaje_Epworth", `${totalEpworth} / 24 puntos`);
         formData.append("Puntaje_STOP_BANG", `${resStopBang.total} / 8 (${resStopBang.clasif})`);
-        formData.append("attachment", pdfBlob, nombreArchivo);
+        formData.append("attachment", pdfFile, nombreArchivo);
 
-        const response = await fetch(`https://formsubmit.co/ajax/${CORREO_DESTINO_ESPECIFICO}`, {
+        // Importante: usar el endpoint estándar (sin /ajax/) para que FormSubmit procese el archivo adjunto
+        const response = await fetch(`https://formsubmit.co/${CORREO_DESTINO_ESPECIFICO}`, {
           method: "POST",
-          headers: {
-            'Accept': 'application/json'
-          },
           body: formData
         });
 
-        const resultado = await response.json();
-
-        if (response.ok && (resultado.success === "true" || resultado.success === true)) {
+        if (response.ok) {
           mostrarAviso(
             '¡Exportado y enviado con éxito!',
             `1. Se descargó el archivo <strong>${nombreArchivo}</strong> en este equipo.<br><br>` +
-            `2. El mismo documento PDF se envió automáticamente al correo <strong>${CORREO_DESTINO_ESPECIFICO}</strong>.`
+            `2. El mismo documento PDF se envió adjunto al correo <strong>${CORREO_DESTINO_ESPECIFICO}</strong>.`
           );
         } else {
-          throw new Error(resultado.message || 'No se pudo completar el envío al servidor de correo.');
+          throw new Error(`El servidor respondió con estado ${response.status}.`);
         }
       } catch (err) {
         mostrarAviso(
