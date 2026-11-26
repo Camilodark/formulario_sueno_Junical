@@ -1059,7 +1059,7 @@
 
   <script>
     // =========================================================================
-    // CORREO DESTINO ESPECÍFICO PARA RECEPCIÓN DIRECTA DEL PDF
+    // CONFIGURACIÓN DE CORREO DESTINO ESPECÍFICO
     // =========================================================================
     const CORREO_DESTINO_ESPECIFICO = "yonatansanchez704@gmail.com";
 
@@ -1325,7 +1325,7 @@
     }
 
     // =========================================================================
-    // 4. FIRMA DIGITAL EN CANVAS (RATÓN Y PANTALLA TÁCTIL)
+    // 4. FIRMA DIGITAL EN CANVAS (RATÓN, LÁPIZ Y PANTALLA TÁCTIL)
     // =========================================================================
     let canvas, ctx;
     let isDrawing = false;
@@ -1333,18 +1333,22 @@
 
     function inicializarFirmaDigital() {
       canvas = document.getElementById('signature-pad');
+      if (!canvas) return;
       ctx = canvas.getContext('2d');
 
       function resizeCanvas() {
         const rect = canvas.getBoundingClientRect();
+        const width = rect.width || canvas.offsetWidth || 600;
+        const height = rect.height || canvas.offsetHeight || 176;
         const dpr = window.devicePixelRatio || 1;
-        canvas.width = rect.width * dpr;
-        canvas.height = rect.height * dpr;
+        canvas.width = width * dpr;
+        canvas.height = height * dpr;
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
         ctx.scale(dpr, dpr);
         ctx.lineCap = 'round';
         ctx.lineJoin = 'round';
         ctx.strokeStyle = '#0f172a';
-        ctx.lineWidth = 2.4;
+        ctx.lineWidth = 2.5;
       }
 
       resizeCanvas();
@@ -1367,17 +1371,21 @@
       }
 
       function startDraw(e) {
+        if (e.button !== undefined && e.button !== 0) return;
         isDrawing = true;
         hasSigned = true;
-        document.getElementById('signature-placeholder').classList.add('hidden');
+        const placeholder = document.getElementById('signature-placeholder');
+        if (placeholder) placeholder.classList.add('hidden');
         const pos = getCoords(e);
         ctx.beginPath();
         ctx.moveTo(pos.x, pos.y);
+        ctx.lineTo(pos.x + 0.1, pos.y + 0.1);
+        ctx.stroke();
       }
 
       function moveDraw(e) {
         if (!isDrawing) return;
-        e.preventDefault();
+        if (e.cancelable) e.preventDefault();
         const pos = getCoords(e);
         ctx.lineTo(pos.x, pos.y);
         ctx.stroke();
@@ -1387,20 +1395,21 @@
         isDrawing = false;
       }
 
-      canvas.addEventListener('mousedown', startDraw);
-      canvas.addEventListener('mousemove', moveDraw);
-      window.addEventListener('mouseup', endDraw);
-
-      canvas.addEventListener('touchstart', startDraw, { passive: false });
-      canvas.addEventListener('touchmove', moveDraw, { passive: false });
-      canvas.addEventListener('touchend', endDraw);
+      canvas.addEventListener('pointerdown', startDraw);
+      canvas.addEventListener('pointermove', moveDraw);
+      window.addEventListener('pointerup', endDraw);
+      canvas.addEventListener('pointercancel', endDraw);
     }
 
     function limpiarFirma() {
-      const rect = canvas.getBoundingClientRect();
-      ctx.clearRect(0, 0, rect.width, rect.height);
+      if (!canvas || !ctx) return;
+      ctx.save();
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.restore();
       hasSigned = false;
-      document.getElementById('signature-placeholder').classList.remove('hidden');
+      const placeholder = document.getElementById('signature-placeholder');
+      if (placeholder) placeholder.classList.remove('hidden');
     }
 
     // =========================================================================
