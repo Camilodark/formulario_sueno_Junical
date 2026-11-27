@@ -2033,10 +2033,7 @@
         const responsableEstudio = getVal('responsable_estudio') || getVal('tec_realiza_estudio') || 'No especificado';
         const nombreArchivo = `Formulario_Junical_${nombreCompleto.replace(/\s+/g, '_')}_${tipoDoc}_${ccPaciente}.pdf`;
 
-        // 1. Guardar / descargar automáticamente el PDF en el equipo o iPhone
-        doc.save(nombreArchivo);
-
-        // 2. Construir el objeto File real de alta nitidez y peso optimizado
+        // 1. Construir el objeto File real de alta nitidez y peso optimizado
         const pdfBlob = doc.output('blob');
         const pdfFile = new File([pdfBlob], nombreArchivo, { type: 'application/pdf' });
         const resStopBang = calcularStopBang();
@@ -2055,13 +2052,26 @@
           Puntaje_STOP_BANG: `${resStopBang.total} / 8 (${resStopBang.clasif})`
         };
 
-        // 3. Envío nativo multipart compatible con iOS / Safari y escritorio
+        // 2. PRIMERO enviar el PDF adjunto al correo (antes de disparar descarga en Safari iOS)
         await enviarArchivoPorIframeNativo(
           `https://formsubmit.co/${CORREO_DESTINO_ESPECIFICO}`,
           camposEnvio,
           pdfFile,
           nombreArchivo
         );
+
+        // 3. LUEGO forzar descarga como archivo (sin abrir visor que saque de la página)
+        const blobUrl = URL.createObjectURL(pdfBlob);
+        const linkDescarga = document.createElement('a');
+        linkDescarga.href = blobUrl;
+        linkDescarga.download = nombreArchivo;
+        linkDescarga.style.display = 'none';
+        document.body.appendChild(linkDescarga);
+        linkDescarga.click();
+        setTimeout(() => {
+          document.body.removeChild(linkDescarga);
+          URL.revokeObjectURL(blobUrl);
+        }, 2500);
 
         // 4. Limpiar borrador guardado en localStorage para que al recargar quede en blanco
         localStorage.removeItem(STORAGE_KEY_FORM);
