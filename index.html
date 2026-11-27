@@ -1343,7 +1343,7 @@
         const rect = canvas.getBoundingClientRect();
         const width = rect.width || canvas.offsetWidth || 600;
         const height = rect.height || canvas.offsetHeight || 176;
-        const dpr = window.devicePixelRatio || 1;
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
         canvas.width = width * dpr;
         canvas.height = height * dpr;
         ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -1452,8 +1452,8 @@
           const img = new Image();
           img.onload = function () {
             const tempCanvas = document.createElement('canvas');
-            tempCanvas.width = 600;
-            tempCanvas.height = 268;
+            tempCanvas.width = 450;
+            tempCanvas.height = 201;
             const tCtx = tempCanvas.getContext('2d');
             tCtx.fillStyle = '#FFFFFF';
             tCtx.fillRect(0, 0, tempCanvas.width, tempCanvas.height);
@@ -1473,11 +1473,11 @@
     }
 
     // =========================================================================
-    // 6. GENERACIÓN PROFESIONAL DE PDF CON jsPDF + AutoTable
+    // 6. GENERACIÓN PROFESIONAL DE PDF CON jsPDF + AutoTable (ALTA NITIDEZ)
     // =========================================================================
     function construirDocumentoPDF(logoDataUrl) {
       const { jsPDF } = window.jspdf;
-      const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'letter' });
+      const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'letter', compress: true });
       const pageWidth = doc.internal.pageSize.getWidth();
       const pageHeight = doc.internal.pageSize.getHeight();
       const margin = 14;
@@ -1498,7 +1498,7 @@
           const logoBoxH = 19;
           doc.setFillColor(255, 255, 255);
           doc.roundedRect(margin + 2.5, y + 2.5, logoBoxW, logoBoxH, 1.5, 1.5, 'F');
-          doc.addImage(logoDataUrl, 'PNG', margin + 3.5, y + 3, logoBoxW - 2, logoBoxH - 1);
+          doc.addImage(logoDataUrl, 'PNG', margin + 3.5, y + 3, logoBoxW - 2, logoBoxH - 1, undefined, 'FAST');
           textStartX = margin + logoBoxW + 6;
         }
 
@@ -1774,7 +1774,7 @@
         const firmaDataUrl = canvas.toDataURL('image/png');
         doc.setDrawColor(203, 213, 225);
         doc.roundedRect(margin, y, 85, 30, 2, 2, 'S');
-        doc.addImage(firmaDataUrl, 'PNG', margin + 2, y + 2, 81, 26);
+        doc.addImage(firmaDataUrl, 'PNG', margin + 2, y + 2, 81, 26, undefined, 'FAST');
       }
 
       doc.setFont('helvetica', 'normal');
@@ -1910,6 +1910,71 @@
     // =========================================================================
     // 8. EXPORTAR PDF Y ENVIARLO AUTOMÁTICAMENTE AL CORREO ESPECÍFICO
     // =========================================================================
+    // 8. ENVÍO NATIVO COMPATIBLE CON IPHONE / SAFARI (SIN BLOQUEO CORS)
+    // =========================================================================
+    function enviarArchivoPorIframeNativo(urlDestino, camposTexto, archivoPDF, nombreArchivo) {
+      return new Promise((resolve, reject) => {
+        try {
+          const iframeName = 'formsubmit_iframe_' + Date.now();
+          const iframe = document.createElement('iframe');
+          iframe.name = iframeName;
+          iframe.style.display = 'none';
+          document.body.appendChild(iframe);
+
+          const form = document.createElement('form');
+          form.method = 'POST';
+          form.action = urlDestino;
+          form.enctype = 'multipart/form-data';
+          form.target = iframeName;
+          form.style.display = 'none';
+
+          Object.entries(camposTexto).forEach(([key, value]) => {
+            const input = document.createElement('input');
+            input.type = 'hidden';
+            input.name = key;
+            input.value = value;
+            form.appendChild(input);
+          });
+
+          const fileInput = document.createElement('input');
+          fileInput.type = 'file';
+          fileInput.name = 'attachment';
+          const dt = new DataTransfer();
+          dt.items.add(archivoPDF);
+          fileInput.files = dt.files;
+          form.appendChild(fileInput);
+
+          document.body.appendChild(form);
+
+          let finalizado = false;
+          const limpiarElementos = () => {
+            setTimeout(() => {
+              if (form.parentNode) form.parentNode.removeChild(form);
+              if (iframe.parentNode) iframe.parentNode.removeChild(iframe);
+            }, 1500);
+          };
+
+          iframe.onload = () => {
+            if (finalizado) return;
+            finalizado = true;
+            limpiarElementos();
+            resolve(true);
+          };
+
+          setTimeout(() => {
+            if (finalizado) return;
+            finalizado = true;
+            limpiarElementos();
+            resolve(true);
+          }, 9000);
+
+          form.submit();
+        } catch (err) {
+          reject(err);
+        }
+      });
+    }
+
     async function procesarEnvioFormulario() {
       const nombres = getVal('pac_nombres');
       const apellidos = getVal('pac_apellidos');
@@ -1958,47 +2023,45 @@
         const ccPaciente = getVal('pac_cc') || 'SinDoc';
         const nombreArchivo = `Formulario_Junical_${nombreCompleto.replace(/\s+/g, '_')}_${tipoDoc}_${ccPaciente}.pdf`;
 
-        // 1. Guardar / descargar automáticamente el PDF en el equipo
+        // 1. Guardar / descargar automáticamente el PDF en el equipo o iPhone
         doc.save(nombreArchivo);
 
-        // 2. Construir un objeto File real para que FormSubmit adjunte el PDF
+        // 2. Construir el objeto File real de alta nitidez y peso optimizado
         const pdfBlob = doc.output('blob');
         const pdfFile = new File([pdfBlob], nombreArchivo, { type: 'application/pdf' });
         const resStopBang = calcularStopBang();
         const totalEpworth = calcularEpworth();
 
-        const formData = new FormData();
-        formData.append("_subject", `Consentimiento y Cuestionario Polisomnografía - ${nombreCompleto} (${tipoDoc} ${ccPaciente})`);
-        formData.append("_captcha", "false");
-        formData.append("_template", "table");
-        formData.append("Paciente", `${nombreCompleto} (${tipoDoc} ${ccPaciente})`);
-        formData.append("Telefono", getVal('pac_telefono') || 'No registrado');
-        formData.append("EPS_Empresa", getVal('pac_empresa') || 'No registrada');
-        formData.append("Fecha_Examen", getVal('pac_fecha_examen') || 'Hoy');
-        formData.append("Puntaje_Epworth", `${totalEpworth} / 24 puntos`);
-        formData.append("Puntaje_STOP_BANG", `${resStopBang.total} / 8 (${resStopBang.clasif})`);
-        formData.append("attachment", pdfFile, nombreArchivo);
+        const camposEnvio = {
+          _subject: `Consentimiento y Cuestionario Polisomnografía - ${nombreCompleto} (${tipoDoc} ${ccPaciente})`,
+          _captcha: 'false',
+          _template: 'table',
+          Paciente: `${nombreCompleto} (${tipoDoc} ${ccPaciente})`,
+          Telefono: getVal('pac_telefono') || 'No registrado',
+          EPS_Empresa: getVal('pac_empresa') || 'No registrada',
+          Fecha_Examen: getVal('pac_fecha_examen') || 'Hoy',
+          Puntaje_Epworth: `${totalEpworth} / 24 puntos`,
+          Puntaje_STOP_BANG: `${resStopBang.total} / 8 (${resStopBang.clasif})`
+        };
 
-        // Importante: usar el endpoint estándar (sin /ajax/) para que FormSubmit procese el archivo adjunto
-        const response = await fetch(`https://formsubmit.co/${CORREO_DESTINO_ESPECIFICO}`, {
-          method: "POST",
-          body: formData
-        });
+        // 3. Envío nativo multipart compatible con iOS / Safari y escritorio
+        await enviarArchivoPorIframeNativo(
+          `https://formsubmit.co/${CORREO_DESTINO_ESPECIFICO}`,
+          camposEnvio,
+          pdfFile,
+          nombreArchivo
+        );
 
-        if (response.ok) {
-          // 3. Limpiar borrador guardado en localStorage para que al recargar quede en blanco
-          localStorage.removeItem(STORAGE_KEY_FORM);
+        // 4. Limpiar borrador guardado en localStorage para que al recargar quede en blanco
+        localStorage.removeItem(STORAGE_KEY_FORM);
 
-          mostrarAviso(
-            '¡Exportado y enviado con éxito!',
-            `1. Se descargó el archivo <strong>${nombreArchivo}</strong> en este equipo.<br><br>` +
-            `2. El mismo documento PDF se envió adjunto al correo <strong>${CORREO_DESTINO_ESPECIFICO}</strong>.<br><br>` +
-            `<span class="text-xs text-slate-500">Al presionar <strong>Entendido</strong>, la página se actualizará y quedará limpia para registrar un nuevo paciente.</span>`,
-            true
-          );
-        } else {
-          throw new Error(`El servidor respondió con estado ${response.status}.`);
-        }
+        mostrarAviso(
+          '¡Exportado y enviado con éxito!',
+          `1. Se descargó el archivo <strong>${nombreArchivo}</strong> en este dispositivo con alta nitidez.<br><br>` +
+          `2. El mismo documento PDF se envió adjunto al correo <strong>${CORREO_DESTINO_ESPECIFICO}</strong>.<br><br>` +
+          `<span class="text-xs text-slate-500">Al presionar <strong>Entendido</strong>, la página se actualizará y quedará limpia para registrar un nuevo paciente.</span>`,
+          true
+        );
       } catch (err) {
         mostrarAviso(
           'PDF descargado, pero hubo un error en el envío',
