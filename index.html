@@ -997,9 +997,18 @@
       <section id="sec-firma" class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
         <div class="bg-sky-900 text-white px-5 py-3 flex flex-wrap items-center justify-between gap-2">
           <h2 class="text-sm font-bold uppercase tracking-wider">8. Firma Digital y Envío Automático</h2>
-          <span class="text-[11px] bg-white/15 text-sky-100 px-2.5 py-0.5 rounded-full">
-            Envío directo a: yonatansanchez704@gmail.com
-          </span>
+          <div class="flex flex-col items-start sm:items-end gap-1.5">
+            <span class="text-[11px] bg-white/15 text-sky-100 px-2.5 py-0.5 rounded-full">
+              Envío directo a: yonatansanchez704@gmail.com
+            </span>
+            <div class="flex items-center gap-2">
+              <label for="responsable_estudio" class="text-[11px] font-semibold text-sky-100 whitespace-nowrap">
+                Responsable del estudio:
+              </label>
+              <input type="text" id="responsable_estudio" placeholder="Nombre del responsable"
+                class="rounded-lg bg-white text-slate-900 placeholder-slate-400 px-2.5 py-1 text-xs font-medium outline-none focus:ring-2 focus:ring-sky-300 w-48 sm:w-56" />
+            </div>
+          </div>
         </div>
 
         <div class="p-5 space-y-4">
@@ -2021,6 +2030,7 @@
         const nombreCompleto = `${nombres} ${apellidos}`.trim();
         const tipoDoc = getVal('pac_tipo_doc') || 'CC';
         const ccPaciente = getVal('pac_cc') || 'SinDoc';
+        const responsableEstudio = getVal('responsable_estudio') || getVal('tec_realiza_estudio') || 'No especificado';
         const nombreArchivo = `Formulario_Junical_${nombreCompleto.replace(/\s+/g, '_')}_${tipoDoc}_${ccPaciente}.pdf`;
 
         // 1. Guardar / descargar automáticamente el PDF en el equipo o iPhone
@@ -2033,9 +2043,10 @@
         const totalEpworth = calcularEpworth();
 
         const camposEnvio = {
-          _subject: `Consentimiento y Cuestionario Polisomnografía - ${nombreCompleto} (${tipoDoc} ${ccPaciente})`,
+          _subject: `Cuestionario de Polisomnografía - De ${responsableEstudio} - Paciente: ${nombreCompleto} (${tipoDoc} ${ccPaciente})`,
           _captcha: 'false',
           _template: 'table',
+          Responsable_Estudio: responsableEstudio,
           Paciente: `${nombreCompleto} (${tipoDoc} ${ccPaciente})`,
           Telefono: getVal('pac_telefono') || 'No registrado',
           EPS_Empresa: getVal('pac_empresa') || 'No registrada',
